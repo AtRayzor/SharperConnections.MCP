@@ -1,0 +1,6 @@
+@SearchMcp.Endpoints_HostAddress = http://localhost:5213
+
+GET {{SearchMcp.Endpoints_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
