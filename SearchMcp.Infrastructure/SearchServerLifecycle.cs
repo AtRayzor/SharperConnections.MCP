@@ -39,7 +39,8 @@ public sealed class SearchServerLifecycle : IHostedService
     private static async Task<bool> IsContainerRunning()
     {
         var result = await RunDockerCommand(
-            $"ps --filter name={ContainerName} --filter status=running --format '{{{{.Names}}}}'"
+            $"ps --filter name={ContainerName} --filter status=running --format" 
+            + " {{.Names}}"
         );
         return result.Trim() == ContainerName;
     }
