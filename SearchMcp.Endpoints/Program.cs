@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
 using SearchMcp.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +22,36 @@ builder
     .WithToolsFromAssembly();
 
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+    {
+        try
+        {
+            await next(context);
+
+            _ = "anchor";
+        }
+        catch (Exception exception)
+        {
+            context.Response.StatusCode =
+                exception is BadHttpRequestException
+                    ? 400
+                    : context.Response.StatusCode;
+            context.Response.StatusCode = context.Response.StatusCode < 400
+                ? 500
+                : context.Response.StatusCode;
+            var errorMessage = $"{exception.Message}\n{exception.StackTrace}";
+            var problemDetails = new ProblemDetails
+            {
+                Status = context.Response.StatusCode,
+                Detail = errorMessage,
+            };
+
+            await context.Response.WriteAsJsonAsync(problemDetails);
+        }
+    }
+);
+
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
