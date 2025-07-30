@@ -21,21 +21,27 @@ internal class ContentNormalizer : IContentNormalizer
 
     private static string RemoveElements(
         string html,
-        string[]? elementsToRemove = null
+        string[]? elementsToRemove = null,
+        string[]? attributeWhitelist = null
     )
     {
-        var removeSet = elementsToRemove?.ToImmutableHashSet() ?? DefaultElementsToRemove;
+        var removeElementsSet =
+            elementsToRemove?.ToImmutableHashSet() ?? DefaultElementsToRemove;
+        var attributeWhitelistSet =
+            attributeWhitelist?.ToImmutableHashSet() 
+            ?? ["href", "src", "alt"];
         var document = new HtmlDocument();
         document.LoadHtml(html);
         var documentNode = document.DocumentNode;
-        CleanNode(documentNode, removeSet);
-        
+        CleanNode(documentNode, removeElementsSet, attributeWhitelistSet);
+
         return documentNode.OuterHtml;
     }
 
     private static void CleanNode(
         HtmlNode node,
-        ImmutableHashSet<string> removeNodesSet
+        ImmutableHashSet<string> removeNodesSet,
+        ImmutableHashSet<string> attributeWhitelistSet
     )
     {
         var nextSibling = node is { NextSibling: { } ns } ? ns : null;
@@ -50,24 +56,32 @@ internal class ContentNormalizer : IContentNormalizer
                 return;
             }
 
-            CleanNode(nextSibling, removeNodesSet);
+            CleanNode(nextSibling, removeNodesSet, attributeWhitelistSet);
 
             return;
         }
 
         if (nextSibling is not null)
         {
-            CleanNode(nextSibling, removeNodesSet);
+            CleanNode(nextSibling, removeNodesSet, attributeWhitelistSet);
         }
 
         if (node.FirstChild is { } firstChild)
         {
-            CleanNode(firstChild, removeNodesSet);
+            CleanNode(firstChild, removeNodesSet, attributeWhitelistSet);
         }
 
-        if (node.Attributes is not [])
+        var attributesArray = new HtmlAttribute[node.Attributes.Count];
+        node.Attributes.CopyTo(attributesArray, 0);
+
+        foreach (var attribute in attributesArray)
         {
-            node.Attributes.RemoveAll();
+            if (attributeWhitelistSet.Contains(attribute.Name))
+            {
+                continue;
+            }
+            
+            attribute.Remove();
         }
 
         if (GetNextNode(node, nextSibling) is not { } nextNode)
