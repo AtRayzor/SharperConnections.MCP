@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace SearchMcp.Infrastructure;
 
-public sealed class SearchServerLifecycle : IHostedService
+public sealed class SearchServerLifecycle(ILogger<SearchServerLifecycle> logger): IHostedService
 {
     private const string ContainerName = "searxng-search-server";
     private const string ImageName = "searxng/searxng:latest";
@@ -28,11 +29,20 @@ public sealed class SearchServerLifecycle : IHostedService
         await StopContainer();
     }
 
-    private static async Task StopContainer()
+    private  async Task StopContainer()
     {
-        if (await IsContainerRunning())
+        if (! await IsContainerRunning())
+        {
+            return;
+        }
+        
+        try
         {
             await RunDockerCommand($"stop {ContainerName}");
+        }
+        catch (Exception e)
+        {
+            logger.LogError("{}", e.Message);
         }
     }
 
