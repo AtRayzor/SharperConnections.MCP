@@ -10,7 +10,7 @@ builder.Services.AddWebContentServices();
 
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession();
-
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();
 
 builder
