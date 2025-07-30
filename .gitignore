@@ -13,6 +13,7 @@
 # Build results
 [Bb]in/
 [Oo]bj/
+bld/
 
 # VS Code
 .vscode/
