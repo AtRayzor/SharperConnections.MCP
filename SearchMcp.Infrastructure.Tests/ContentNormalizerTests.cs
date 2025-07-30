@@ -65,6 +65,22 @@ public class ContentNormalizerTests
         result.Should().Be(expected);
     }
     
+    
+    [Fact]
+    public void Normalize_RetainsHrefAndSrcAndAltAttributes()
+    {
+        var html =
+            //lang=html
+            "<html><head><title>Fun Website</title></head><body class=\"body-class\"><div id=\"div1\" data-somedata=\"1\">Some fun text<a href=\"/fun-link/\">Fun</a></div><div class=\"div2-class\"><img src=\"fun-photo.jpg\" alt=\"a really fun photo\"></div></body></html>";
+        var expected =
+            //lang=html
+            "<html><head><title>Fun Website</title></head><body><div>Some fun text<a href=\"/fun-link/\">Fun</a></div><div><img src=\"fun-photo.jpg\" alt=\"a really fun photo\"></div></body></html>";
+        
+        var result = _normalizer.Normalize(html);
+
+        result.Should().Be(expected);
+    }
+    
 
     [Fact]
     public void Normalize_ShouldHandleEmptyString()
