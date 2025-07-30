@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
 using SearchMcp.Core;
+using SearchMcp.Core.Dtos;
 
 namespace SearchMcp.Endpoints;
 
@@ -58,12 +59,12 @@ public sealed class SiteContentTools(
 
         var response = new ChunksInfoDto(
             sessionId,
-            resourceKey,
+            resourceKey.ToString(),
             chunks.Count,
             Instructions
         );
 
-        return JsonSerializer.Serialize(response);
+        return JsonSerializer.Serialize(response, options: JsonSerializerOptions.Web);
     }
 
     private const string GetContentChunkDescription =
@@ -88,7 +89,7 @@ public sealed class SiteContentTools(
     [Description(GetContentChunkDescription)]
     public string GetContentChunk(
         [Description(SessionIdDescription)] string sessionId,
-        [Description(ResourceKeyDescription)] Guid resourceKey,
+        [Description(ResourceKeyDescription)] string resourceKey,
         [Description(ChunkIndex)] int chunkIndex
     )
     {
@@ -98,12 +99,7 @@ public sealed class SiteContentTools(
             throw new InvalidOperationException();
         }
 
-        if (sessionId != server.SessionId)
-        {
-            throw new BadHttpRequestException($"The session id {sessionId} is invalid.");
-        }
-
-        if (session.GetString(resourceKey.ToString()) is not { } serializedContent)
+        if (session.GetString(resourceKey) is not { } serializedContent)
         {
             throw new BadHttpRequestException(
                 $"No resource was found with key {resourceKey}"
@@ -134,17 +130,3 @@ public sealed class SiteContentTools(
         "Call the \"get_connent_tool\" with the provided session id and resource key. "
         + "Pass the correct zero-based index to retrive each chunk.";
 }
-
-public record ChunksInfoDto(
-    string SessionId,
-    Guid ResourceKey,
-    int ChunkCount,
-    string Instructions
-);
-
-public record ChunkDto(
-    string SessionId,
-    Guid ResourceKey,
-    int ChunkIndex,
-    string ChunkContent
-);
