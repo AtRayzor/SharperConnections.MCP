@@ -1,6 +1,8 @@
 # Rider project files
 .idea/
+*.csproj.DotSettings*
 *.sln.DotSettings*
+
 
 # User-specific files
 *.user
