@@ -15,10 +15,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="SearchMcp.Infrastructure.Tests" />
-    </ItemGroup>
-    
-    <ItemGroup>
-      <Folder Include="Storage\" />
+        <InternalsVisibleTo Include="SearchMcp.Endpoints.IntegrationTests" />
     </ItemGroup>
 
 </Project>
