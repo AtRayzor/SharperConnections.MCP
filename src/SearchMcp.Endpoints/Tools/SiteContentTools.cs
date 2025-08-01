@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using ModelContextProtocol.Server;
 using SearchMcp.Core;
@@ -14,7 +13,8 @@ public sealed class SiteContentTools(
     IContentNormalizer normalizer,
     IContentChunker chunker,
     IStoreRequestWriter writer,
-    IStore store
+    IStore store,
+    ILogger<SiteContentTools> logger
 )
 {
     private const string InitializeContentRequestDescription =
@@ -41,22 +41,46 @@ public sealed class SiteContentTools(
         [Description(OverlapSizeDescription)] int overlapSize
     )
     {
-        var content = await client.GetContentAsync(new Uri(url), CancellationToken.None);
-        var normalized = normalizer.Normalize(content);
-        var resourceKey = Guid.NewGuid().ToString();
-        var chunks = chunker
-            .ChunkContent(normalized, chunkSize, overlapSize)
-            .Select((c, idx) => new ChunkDto(resourceKey, idx, c))
-            .ToList();
-        _ = await writer.WriteAsync(resourceKey, chunks);
-        var response = new ChunksInfoDto(
-            resourceKey,
-            chunks.Count,
-            Instructions
+        logger.LogInformation(
+            "Initializing content request for URL: {Url}, chunkSize: {ChunkSize}, overlapSize: {OverlapSize}",
+            url,
+            chunkSize,
+            overlapSize
         );
-
-        return JsonSerializer.Serialize(response, options: JsonSerializerOptions.Web);
-        
+        try
+        {
+            var content = await client.GetContentAsync(
+                new Uri(url),
+                CancellationToken.None
+            );
+            var normalized = normalizer.Normalize(content);
+            var resourceKey = Guid.NewGuid().ToString();
+            var chunks = chunker
+                .ChunkContent(normalized, chunkSize, overlapSize)
+                .Select((c, idx) => new ChunkDto(resourceKey, idx, c))
+                .ToList();
+            _ = await writer.WriteAsync(resourceKey, chunks);
+            var response = new ChunksInfoDto(
+                resourceKey,
+                chunks.Count,
+                Instructions
+            );
+            logger.LogInformation(
+                "Content request initialized. ResourceKey: {ResourceKey}, Chunks: {ChunkCount}",
+                resourceKey,
+                chunks.Count
+            );
+            return JsonSerializer.Serialize(response, options: JsonSerializerOptions.Web);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Failed to initialize content request for URL: {Url}",
+                url
+            );
+            throw;
+        }
     }
 
     private const string GetContentChunkDescription =
@@ -80,24 +104,51 @@ public sealed class SiteContentTools(
         [Description(ChunkIndex)] int chunkIndex
     )
     {
-        if (
-            await store
-                    .GetValueFromJsonAsync<IReadOnlyList<ChunkDto>>(
-                        resourceKey,
-                        SearchMcpJsonSerializerContext.Default.IReadOnlyListChunkDto
-                    )
-                is not { } chunkList
-            || chunkList.ElementAt(chunkIndex) is not { } chunkDto
-        )
-        {
-            throw new InvalidOperationException();
-        }
-
-
-        return JsonSerializer.Serialize(
-            chunkDto,
-            SearchMcpJsonSerializerContext.Default.ChunkDto
+        logger.LogInformation(
+            "Getting content chunk. ResourceKey: {ResourceKey}, ChunkIndex: {ChunkIndex}",
+            resourceKey,
+            chunkIndex
         );
+        try
+        {
+            if (
+                await store
+                        .GetValueFromJsonAsync<IReadOnlyList<ChunkDto>>(
+                            resourceKey,
+                            SearchMcpJsonSerializerContext.Default.IReadOnlyListChunkDto
+                        )
+                    is not { } chunkList
+                || chunkList.ElementAt(chunkIndex) is not { } chunkDto
+            )
+            {
+                logger.LogWarning(
+                    "Chunk not found. ResourceKey: {ResourceKey}, ChunkIndex: {ChunkIndex}",
+                    resourceKey,
+                    chunkIndex
+                );
+                throw new InvalidOperationException();
+            }
+
+            logger.LogInformation(
+                "Chunk found. ResourceKey: {ResourceKey}, ChunkIndex: {ChunkIndex}",
+                resourceKey,
+                chunkIndex
+            );
+            return JsonSerializer.Serialize(
+                chunkDto,
+                SearchMcpJsonSerializerContext.Default.ChunkDto
+            );
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Failed to get content chunk. ResourceKey: {ResourceKey}, ChunkIndex: {ChunkIndex}",
+                resourceKey,
+                chunkIndex
+            );
+            throw;
+        }
     }
 
     private const string Instructions =
