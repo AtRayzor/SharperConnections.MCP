@@ -1,18 +1,20 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using ModelContextProtocol.Server;
 using SearchMcp.Core;
 using SearchMcp.Core.Dtos;
+using SearchMcp.Infrastructure.Storage;
 
 namespace SearchMcp.Endpoints;
 
 [McpServerToolType]
 public sealed class SiteContentTools(
-    IMcpServer server,
     IContentClient client,
     IContentNormalizer normalizer,
     IContentChunker chunker,
-    IHttpContextAccessor httpContextAccessor
+    IStoreRequestWriter writer,
+    IStore store
 )
 {
     private const string InitializeContentRequestDescription =
@@ -41,30 +43,20 @@ public sealed class SiteContentTools(
     {
         var content = await client.GetContentAsync(new Uri(url), CancellationToken.None);
         var normalized = normalizer.Normalize(content);
-        var chunks = chunker.ChunkContent(normalized, chunkSize, overlapSize);
-
-        if (
-            server.SessionId is not { } sessionId
-            || httpContextAccessor.HttpContext is not { } httpContext
-        )
-        {
-            throw new InvalidOperationException();
-        }
-
-        var resourceKey = Guid.NewGuid();
-        httpContext.Session.SetString(
-            resourceKey.ToString(),
-            JsonSerializer.Serialize(chunks)
-        );
-
+        var resourceKey = Guid.NewGuid().ToString();
+        var chunks = chunker
+            .ChunkContent(normalized, chunkSize, overlapSize)
+            .Select((c, idx) => new ChunkDto(resourceKey, idx, c))
+            .ToList();
+        _ = await writer.WriteAsync(resourceKey, chunks);
         var response = new ChunksInfoDto(
-            sessionId,
-            resourceKey.ToString(),
+            resourceKey,
             chunks.Count,
             Instructions
         );
 
         return JsonSerializer.Serialize(response, options: JsonSerializerOptions.Web);
+        
     }
 
     private const string GetContentChunkDescription =
@@ -72,10 +64,6 @@ public sealed class SiteContentTools(
         + " the 'initialize_content_tool'. "
         + "Use this to access paginated or segmented website content"
         + " for further processing or display.";
-
-    private const string SessionIdDescription =
-        "The unique identifier for the current SSE or streaming session. "
-        + "This ensures the request is associated with the correct user session.";
 
     private const string ResourceKeyDescription =
         "A unique reference key that identifies the website "
@@ -87,43 +75,29 @@ public sealed class SiteContentTools(
 
     [McpServerTool]
     [Description(GetContentChunkDescription)]
-    public string GetContentChunk(
-        [Description(SessionIdDescription)] string sessionId,
+    public async Task<string> GetContentChunk(
         [Description(ResourceKeyDescription)] string resourceKey,
         [Description(ChunkIndex)] int chunkIndex
     )
     {
         if (
-            httpContextAccessor.HttpContext is not { Session: { } session })
-        {
-            throw new InvalidOperationException();
-        }
-
-        if (session.GetString(resourceKey) is not { } serializedContent)
-        {
-            throw new BadHttpRequestException(
-                $"No resource was found with key {resourceKey}"
-            );
-        }
-
-        if (
-            JsonSerializer.Deserialize<string[]>(serializedContent)
-            is not { } chunks
+            await store
+                    .GetValueFromJsonAsync<IReadOnlyList<ChunkDto>>(
+                        resourceKey,
+                        SearchMcpJsonSerializerContext.Default.IReadOnlyListChunkDto
+                    )
+                is not { } chunkList
+            || chunkList.ElementAt(chunkIndex) is not { } chunkDto
         )
         {
             throw new InvalidOperationException();
         }
 
-        if (chunks.GetValue(chunkIndex) is not string chunkContent)
-        {
-            throw new BadHttpRequestException(
-                $"No chunk was found with  index {chunkIndex}."
-            );
-        }
 
-        var response = new ChunkDto(sessionId, resourceKey, chunkIndex, chunkContent);
-
-        return JsonSerializer.Serialize(response);
+        return JsonSerializer.Serialize(
+            chunkDto,
+            SearchMcpJsonSerializerContext.Default.ChunkDto
+        );
     }
 
     private const string Instructions =
