@@ -9,16 +9,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddSearXngServer();
 builder.Services.AddWebContentServices();
-
-builder.Services.AddDistributedMemoryCache();
-builder.Services.AddSession();
-builder.Services.AddHttpContextAccessor();
+builder.Services.AddMessageStore();
 builder.Services.AddHttpClient();
 
 builder
     .Services
     .AddMcpServer()
     .WithHttpTransport()
+    .WithStdioServerTransport()
     .WithToolsFromAssembly();
 
 var app = builder.Build();
@@ -59,7 +57,6 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseSession();
 app.MapMcp("/mcp");
 
 app.Run();
