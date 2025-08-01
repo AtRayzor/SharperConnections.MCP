@@ -1,14 +1,12 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Testing.Platform.Services;
 using ModelContextProtocol.Protocol;
 using SearchMcp.Core;
 using SearchMcp.Core.Dtos;
-using Xunit.Sdk;
+using SearchMcp.Infrastructure.Storage;
 
 namespace SearchMcp.Endpoints.IntegrationTests;
 
@@ -20,11 +18,26 @@ public class SiteContentToolsTests
         var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
         var id = Guid.NewGuid().ToString();
-        var (resourceKey, sessionId) = await InitializeContentRequest_Returns200(id, client);
-        await GetContentChunk(id, resourceKey, sessionId, client);
+        var resourceKey = await InitializeContentRequest_Returns200(id, client);
+        await GetContentChunk(id, resourceKey, client);
     }
 
-    private async Task<(string, string)> InitializeContentRequest_Returns200(
+    [Fact]
+    public async Task InitializeContentRequest_StoresKey()
+    {
+        var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var id = Guid.NewGuid().ToString();
+        var store = factory.Services.GetRequiredService<IStore>();
+
+        var resourceKey = await InitializeContentRequest_Returns200(id, client);
+        var storedContent =
+            await store.GetStringAsync(resourceKey);
+
+        storedContent.Should().NotBeNull();
+    }
+
+    private async Task<string> InitializeContentRequest_Returns200(
         string id,
         HttpClient client
     )
@@ -63,13 +76,12 @@ public class SiteContentToolsTests
 
         responseValues?.ResourceKey.Should().NotBeEmpty();
 
-        return (responseValues!.ResourceKey, responseValues.SessionId);
+        return responseValues!.ResourceKey;
     }
 
     private async Task GetContentChunk(
         string id,
         string resourceKey,
-        string sessionId,
         HttpClient client
     )
     {
@@ -79,7 +91,6 @@ public class SiteContentToolsTests
             name: "get_content_chunk",
             arguments: new
             {
-                SessionId = sessionId,
                 ResourceKey = resourceKey,
                 ChunkIndex = 0
             }
