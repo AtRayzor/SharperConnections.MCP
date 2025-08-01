@@ -31,6 +31,11 @@ app.Use(async (context, next) =>
         }
         catch (Exception exception)
         {
+            if (context.Response.HasStarted)
+            {
+                return;
+            }
+            
             context.Response.StatusCode =
                 exception is BadHttpRequestException
                     ? 400
