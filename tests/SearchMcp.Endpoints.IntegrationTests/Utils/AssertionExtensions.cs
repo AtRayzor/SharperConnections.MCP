@@ -16,7 +16,6 @@ internal static class AssertionExtensions
 
     extension(ObjectAssertions objectAssertions)
     {
-
         public AndConstraint<ObjectAssertions> BeValidRpcJsonResponse(
             string expectedId,
             string expectedVersion = "2.0",
@@ -28,7 +27,7 @@ internal static class AssertionExtensions
             because,
             becauseArgs
         );
-        
+
         public AndConstraint<ObjectAssertions> BeValidRpcJsonResponse(
             long expectedId,
             string expectedVersion = "2.0",
@@ -40,7 +39,7 @@ internal static class AssertionExtensions
             because,
             becauseArgs
         );
-        
+
         private AndConstraint<ObjectAssertions> BeValidRpcJsonResponse(
             object expectedId,
             string expectedVersion = "2.0",
@@ -51,7 +50,10 @@ internal static class AssertionExtensions
             var assertionChain = objectAssertions
                 .CurrentAssertionChain
                 .ForCondition(
-                    objectAssertions.Subject is JsonRpcResponse { Id.Id: { }  responseId } rpcResponse
+                    objectAssertions.Subject is JsonRpcResponse
+                    {
+                        Id.Id: { } responseId,
+                    } rpcResponse
                     && responseId.Equals(expectedId)
                     && rpcResponse.JsonRpc == expectedVersion
                 )

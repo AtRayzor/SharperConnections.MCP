@@ -71,6 +71,7 @@ internal class HttpResponseMessageAssertions<TAssertions>(
                 "Expected {context} to have header '{0}'{reason}, but it was not found.",
                 headerName
             );
+        
         if (expectedValue != null && hasHeader)
         {
             var valueFound = values.Any(v => v == expectedValue);
@@ -208,4 +209,4 @@ internal class HttpResponseMessageAssertions(
 ) : HttpResponseMessageAssertions<HttpResponseMessageAssertions>(
     subject,
     assertionChain
-) { }
+);
